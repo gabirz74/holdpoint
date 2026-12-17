@@ -172,8 +172,10 @@ function openUi() {
     symbolColor: nativeTheme.shouldUseDarkColors ? '#efeef5' : '#23242d',
     height: 44,
   });
+  const { workAreaSize } = screen.getPrimaryDisplay();
   ui = new BrowserWindow({
-    width: 1120, height: 720, minWidth: 940, minHeight: 620, show: false,
+    width: Math.min(1120, workAreaSize.width), height: Math.min(720, workAreaSize.height),
+    minWidth: Math.min(940, workAreaSize.width), minHeight: 520, show: false,
     title: 'Cruceta',
     backgroundColor: bar().color,
     titleBarStyle: 'hidden',

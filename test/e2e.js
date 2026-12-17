@@ -70,7 +70,10 @@ function desktop(name) {
 const powershell = (file, ...args) => JSON.parse(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.resolve(file), ...args.map(String)], { encoding: 'utf8' }).trim().split(/\r?\n/).pop());
 const display = (width, height, scale) => powershell('test/display.ps1', '-Width', width, '-Height', height, '-Scale', scale);
 // Pulsa una tecla como si fuera el teclado físico.
-const press = (code) => execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Namespace Win -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'; [Win.Keys]::keybd_event(${code}, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win.Keys]::keybd_event(${code}, 0, 2, [UIntPtr]::Zero)`]);
+const press = (...codes) => execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Namespace Win -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'; `
+  + codes.map((c) => `[Win.Keys]::keybd_event(${c}, 0, 0, [UIntPtr]::Zero); `).join('') + 'Start-Sleep -Milliseconds 60; '
+  + codes.reverse().map((c) => `[Win.Keys]::keybd_event(${c}, 0, 2, [UIntPtr]::Zero); `).join('')]);
+const [CTRL, ALT, RIGHT] = [0x11, 0x12, 0x27];
 const F8 = 0x77;
 const seed = (extra = {}) => {
   fs.mkdirSync(datos, { recursive: true });
@@ -174,7 +177,7 @@ await check('es portátil: nada fuera de su carpeta', async () => {
 
 // ---- 2. La mira sobre el escritorio, con la ventana cerrada ----
 
-seed();
+seed({ arrows: true });
 app = await start();
 await check('al cerrar la ventana la mira sigue', async () => {
   await app.ui.evaluate(() => window.close());
@@ -203,6 +206,23 @@ await check('F8 la oculta y la vuelve a mostrar', async () => {
   for (let i = 0; i < 6; i++) { press(F8); await sleep(150); }
   await sleep(900);
   assert.equal(desktop('mira-visible').count, 160);
+});
+await check('Ctrl + Alt + flechas la mueve y Ctrl + Alt + C la centra', async () => {
+  press(CTRL, ALT, RIGHT);
+  press(CTRL, ALT, RIGHT);
+  await sleep(500);
+  let d = desktop('mira-movida');
+  assert.deepEqual(middle(d), { x: d.width / 2 + 2, y: d.height / 2 });
+  press(CTRL, ALT, 0x43);
+  await sleep(500);
+  d = desktop('mira-recentrada');
+  assert.deepEqual(middle(d), { x: d.width / 2, y: d.height / 2 });
+});
+await check('Ctrl + Alt + N cambia de mira', async () => {
+  press(CTRL, ALT, 0x4e);
+  await sleep(900);
+  assert.equal(desktop('mira-siguiente').count, 0);
+  assert.equal(JSON.parse(fs.readFileSync(saved, 'utf8')).current.name, 'Tres dos uno');
 });
 await check('abrir el programa otra vez recupera la ventana', async () => {
   spawn(exe, { stdio: 'ignore' });

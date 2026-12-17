@@ -799,6 +799,6 @@ syncPower();
 syncEditor();
 syncSettings();
 paintStage(false);
-document.fonts.ready.then(() => { moveInk(false); syncSelection(false); });
-addEventListener('resize', () => moveInk(false));
+const tabSize = new ResizeObserver(() => moveInk(false));
+for (const button of $('tabs').querySelectorAll('button')) tabSize.observe(button);
 if (snap.readOnlyFolder) toast('Esta carpeta no permite guardar. Mueve Cruceta a otra, por ejemplo Documentos');
