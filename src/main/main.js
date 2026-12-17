@@ -9,13 +9,13 @@ import { clampOffset } from '../shared/screen-math.js';
 import { PRESETS } from '../shared/presets.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = 'https://github.com/gabirz74/cruceta';
+const REPO = 'https://github.com/gabirz74/holdpoint';
 const isWindows = process.platform === 'win32';
 
 // ---- Portátil: todo se guarda en la carpeta "datos", junto al ejecutable ----
 
 const home = app.isPackaged ? path.dirname(process.execPath) : path.resolve(SRC, '..');
-let dataDir = process.env.CRUCETA_DATOS || path.join(home, 'datos');
+let dataDir = process.env.HOLDPOINT_DATOS || path.join(home, 'datos');
 let readOnlyFolder = false;
 try {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -25,33 +25,38 @@ try {
   fs.rmSync(probe);
 } catch {
   readOnlyFolder = true;
-  dataDir = path.join(app.getPath('temp'), 'cruceta-datos');
+  dataDir = path.join(app.getPath('temp'), 'holdpoint-datos');
   fs.mkdirSync(dataDir, { recursive: true });
 }
 app.setPath('userData', path.join(dataDir, 'sistema'));
 app.setPath('sessionData', path.join(dataDir, 'sistema'));
 app.setPath('crashDumps', path.join(dataDir, 'sistema', 'errores'));
-app.setAppUserModelId('gabirz74.cruceta');
+app.setAppUserModelId('gabirz74.holdpoint');
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'cruceta', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'holdpoint', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
-const store = createStore(path.join(dataDir, 'cruceta.json'), sanitizeState);
+// Al actualizar desde la versión 1 (Cruceta) se conservan las miras guardadas.
+const dataFile = path.join(dataDir, 'holdpoint.json');
+const oldFile = path.join(dataDir, 'cruceta.json');
+if (!fs.existsSync(dataFile) && fs.existsSync(oldFile)) fs.copyFileSync(oldFile, dataFile);
+const store = createStore(dataFile, sanitizeState);
 let ui = null;
 let overlay = null;
 let tray = null;
 let quitting = false;
 let hotkeyErrors = {};
 let hotkeysPaused = false;
+let testing = false;
 
 // ---- Estado ----
 
 function shouldShow() {
   const s = store.get();
-  return s.visible && !(s.hideInApp && ui && !ui.isDestroyed() && ui.isFocused());
+  return s.visible && !testing && !(s.hideInApp && ui && !ui.isDestroyed() && ui.isFocused());
 }
 
 function redraw(options) {
@@ -168,25 +173,25 @@ function openUi() {
     return;
   }
   const bar = () => ({
-    color: nativeTheme.shouldUseDarkColors ? '#2a2c37' : '#dcdce3',
-    symbolColor: nativeTheme.shouldUseDarkColors ? '#efeef5' : '#23242d',
-    height: 44,
+    color: nativeTheme.shouldUseDarkColors ? '#1c1e21' : '#f2f3f5',
+    symbolColor: nativeTheme.shouldUseDarkColors ? '#e9ebed' : '#1a1c1f',
+    height: 39,
   });
   const { workAreaSize } = screen.getPrimaryDisplay();
   ui = new BrowserWindow({
-    width: Math.min(1120, workAreaSize.width), height: Math.min(720, workAreaSize.height),
+    width: Math.min(1280, workAreaSize.width), height: Math.min(800, workAreaSize.height),
     minWidth: Math.min(940, workAreaSize.width), minHeight: 520, show: false,
-    title: 'Cruceta',
+    title: 'Holdpoint',
     backgroundColor: bar().color,
     titleBarStyle: 'hidden',
-    ...(isWindows ? { titleBarOverlay: bar() } : { trafficLightPosition: { x: 14, y: 14 } }),
+    ...(isWindows ? { titleBarOverlay: bar() } : { trafficLightPosition: { x: 14, y: 12 } }),
     icon: path.join(SRC, 'assets', isWindows ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(SRC, 'main', 'preload.cjs'), sandbox: true, contextIsolation: true, spellcheck: false,
     },
   });
   ui.once('ready-to-show', () => ui.show());
-  ui.loadURL('cruceta://app/ui/index.html');
+  ui.loadURL('holdpoint://app/ui/index.html');
   ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ui.webContents.on('will-navigate', (event) => event.preventDefault());
   ui.on('focus', () => redraw());
@@ -204,7 +209,7 @@ function openUi() {
     if (!store.get().trayHint && tray && isWindows) {
       tray.displayBalloon({
         iconType: 'custom', icon: path.join(SRC, 'assets', 'icon.png'),
-        title: 'Cruceta sigue activa',
+        title: 'Holdpoint sigue activa',
         content: 'La mira continúa en pantalla. Ábrela o ciérrala desde este icono.',
       });
       store.set({ trayHint: true });
@@ -213,6 +218,7 @@ function openUi() {
   ui.on('closed', () => {
     nativeTheme.off('updated', onTheme);
     ui = null;
+    testing = false;
     if (!quitting && !store.get().tray) app.quit();
     else { redraw(); pauseHotkeys(false); }
   });
@@ -223,9 +229,9 @@ function openUi() {
 function updateTray() {
   if (!tray) return;
   const { visible } = store.get();
-  tray.setToolTip(visible ? 'Cruceta: mira visible' : 'Cruceta: mira oculta');
+  tray.setToolTip(visible ? 'Holdpoint: mira visible' : 'Holdpoint: mira oculta');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir Cruceta', click: openUi },
+    { label: 'Abrir Holdpoint', click: openUi },
     { type: 'separator' },
     { label: visible ? 'Ocultar mira' : 'Mostrar mira', click: toggle },
     { label: 'Centrar mira', click: center },
@@ -237,7 +243,7 @@ function updateTray() {
 // ---- Arranque ----
 
 app.whenReady().then(() => {
-  protocol.handle('cruceta', (request) => {
+  protocol.handle('holdpoint', (request) => {
     const file = path.normalize(path.join(SRC, decodeURIComponent(new URL(request.url).pathname)));
     if (!file.startsWith(SRC + path.sep)) return new Response('', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
@@ -248,7 +254,7 @@ app.whenReady().then(() => {
 
   overlay = createOverlay({
     preload: path.join(SRC, 'overlay', 'preload.cjs'),
-    url: 'cruceta://app/overlay/index.html',
+    url: 'holdpoint://app/overlay/index.html',
   });
   redraw();
 
@@ -290,6 +296,8 @@ ipcMain.on('update', fromUi((patch, options) => {
 }));
 ipcMain.on('nudge', fromUi((dx, dy) => nudge(Number(dx) || 0, Number(dy) || 0)));
 ipcMain.on('center', fromUi(center));
+// Mientras se usa el campo de pruebas la mira real se oculta, para no ver dos.
+ipcMain.on('testing', fromUi((on) => { testing = Boolean(on); redraw(); }));
 ipcMain.on('hotkeys-pause', fromUi((paused) => { pauseHotkeys(Boolean(paused)); notify(); }));
 ipcMain.on('hotkeys-reset', fromUi(() => apply({ hotkeys: { ...HOTKEYS } })));
 ipcMain.handle('copy', fromUi((text) => clipboard.writeText(String(text).slice(0, 2000))));

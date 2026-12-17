@@ -1,5 +1,5 @@
 // Prueba la carpeta portable ya empaquetada en un Windows de verdad:
-// abre Cruceta.exe, usa la interfaz y mide en una captura dónde cae la mira.
+// abre Holdpoint.exe, usa la interfaz y mide en una captura dónde cae la mira.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const out = path.resolve('test-output');
-const folder = path.resolve(process.argv[2] ?? 'dist/Cruceta');
-const exe = path.join(folder, 'Cruceta.exe');
+const folder = path.resolve(process.argv[2] ?? 'dist/Holdpoint');
+const exe = path.join(folder, 'Holdpoint.exe');
 const datos = path.join(folder, 'datos');
-const saved = path.join(datos, 'cruceta.json');
+const saved = path.join(datos, 'holdpoint.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
 
@@ -51,7 +51,7 @@ async function stop(app) {
   }
   const gone = new Promise((r) => child.once('exit', r));
   if (child.exitCode === null) {
-    await ui.evaluate(() => window.cruceta.quit()).catch(() => {});
+    await ui.evaluate(() => window.holdpoint.quit()).catch(() => {});
     await Promise.race([gone, sleep(6000)]);
   }
   const clean = child.exitCode !== null;
@@ -95,19 +95,37 @@ async function check(name, run) {
 // ---- 1. Primer arranque, sin datos previos ----
 
 fs.rmSync(datos, { recursive: true, force: true });
-let app = await start();
+// Sin tarjeta gráfica (como aquí) el 3D se dibuja por software.
+let app = await start(['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']);
 const { ui } = app;
 
 await check('arranca y muestra las miras', async () => {
-  assert.equal(await ui.locator('#now-name').textContent(), 'Tres dos uno');
+  assert.equal(await ui.locator('#now-name').textContent(), 'Estándar');
   assert.ok(await ui.locator('.tile').count() >= 12);
   await ui.screenshot({ path: path.join(out, 'windows-ui.png') });
   desktop('windows-escritorio');
 });
+await check('campo de pruebas: se entra, se mira alrededor y se acierta', async () => {
+  await ui.waitForFunction(() => !document.querySelector('#world').classList.contains('loading'), null, { timeout: 60000 });
+  await ui.waitForSelector('#enter', { timeout: 1000 });
+  await ui.click('#enter');
+  await ui.waitForSelector('.stage.live', { timeout: 5000 });
+  await ui.mouse.down();
+  await ui.mouse.up();
+  assert.equal(await ui.locator('#hits').textContent(), '1 de 1 impactos');
+  await sleep(1500);
+  assert.ok(desktop('campo-dentro').style.includes('hidden'), 'la mira real debe ocultarse dentro');
+  await ui.mouse.move(400, 300);
+  await ui.mouse.move(700, 300, { steps: 12 });
+  await sleep(1500);
+  await ui.screenshot({ path: path.join(out, 'campo-girado.png') });
+  await ui.evaluate(() => document.exitPointerLock());
+  await ui.waitForSelector('.stage:not(.live)');
+});
 await check('elegir un preset lo aplica', async () => {
   await ui.click('[data-filter=circulos]');
-  await ui.click('.tile:has-text("Aro partido") > button');
-  assert.equal(await ui.locator('#now-name').textContent(), 'Aro partido');
+  await ui.click('.tile:has-text("Segmentado") > button');
+  assert.equal(await ui.locator('#now-name').textContent(), 'Segmentado');
 });
 await check('editar y guardar crea una mira propia', async () => {
   await ui.click('[data-tab=editor]');
@@ -120,7 +138,7 @@ await check('editar y guardar crea una mira propia', async () => {
   assert.equal(data.custom[0].ringRadius, 30);
 });
 await check('crear una mira desde cero', async () => {
-  await ui.click('text=Empezar de cero');
+  await ui.click('button:text-is("Nueva")');
   for (const [label, value] of [['Altura', 12], ['Grosor', 3]]) {
     await ui.locator(`input[type=range][aria-label="${label}"]`).first().evaluate((n, v) => { n.value = String(v); n.dispatchEvent(new Event('input')); }, value);
   }
@@ -133,21 +151,20 @@ await check('crear una mira desde cero', async () => {
 await check('copiar y pegar un código', async () => {
   await ui.click('text=Copiar código');
   await sleep(200);
-  const code = await ui.evaluate(() => window.cruceta.paste());
-  assert.match(code, /^CRU1-/);
+  const code = await ui.evaluate(() => window.holdpoint.paste());
+  assert.match(code, /^HP1-/);
   await ui.click('text=Pegar código');
   await sleep(200);
   assert.match(await ui.locator('#toast-text').textContent(), /cargada/);
 });
 await check('borrar y deshacer', async () => {
-  await ui.click('[data-tab=miras]');
   await ui.click('[data-filter=mias]');
   await ui.locator('.tile .del').first().click({ force: true });
   assert.equal(await ui.locator('.tile[data-id]').count(), 1);
   await ui.click('#toast-action');
   assert.equal(await ui.locator('.tile[data-id]').count(), 2);
 });
-await check('mover con la cruceta y centrar', async () => {
+await check('mover con los botones y centrar', async () => {
   await ui.click('[data-tab=posicion]');
   await ui.click('[data-dir=right]');
   await ui.click('[data-dir=up]');
@@ -160,7 +177,7 @@ await check('mover con la cruceta y centrar', async () => {
   assert.equal(await ui.inputValue('[aria-label=Horizontal]'), '0');
 });
 await check('cambiar un atajo', async () => {
-  await ui.click('[data-tab=ajustes]');
+  await ui.click('#open-settings');
   await ui.click('[aria-label="Cambiar atajo: Centrar la mira"]');
   await ui.keyboard.press('Control+Alt+K');
   await sleep(300);
@@ -171,9 +188,21 @@ await check('"Salir del todo" cierra el programa', async () => assert.ok(await s
 await check('es portátil: nada fuera de su carpeta', async () => {
   assert.ok(fs.existsSync(saved));
   for (const base of [process.env.APPDATA, process.env.LOCALAPPDATA]) {
-    for (const name of ['Cruceta', 'cruceta']) assert.ok(!fs.existsSync(path.join(base, name)), path.join(base, name));
+    for (const name of ['Holdpoint', 'holdpoint']) assert.ok(!fs.existsSync(path.join(base, name)), path.join(base, name));
   }
 });
+
+// ---- Actualización desde la versión 1 ----
+
+fs.rmSync(datos, { recursive: true, force: true });
+fs.mkdirSync(datos, { recursive: true });
+fs.writeFileSync(path.join(datos, 'cruceta.json'), JSON.stringify({ current: PINK, custom: [PINK], position: { dx: 5, dy: 0 }, theme: 'system' }));
+app = await start();
+await check('conserva las miras de Cruceta 1.0', async () => {
+  assert.equal(await app.ui.locator('#now-name').textContent(), 'Prueba');
+  assert.equal(await app.ui.locator('.tile[data-id]').count(), 1);
+});
+await stop(app);
 
 // ---- 2. La mira sobre el escritorio, con la ventana cerrada ----
 
@@ -194,7 +223,7 @@ await check('la mira está en el centro exacto', async () => {
 await check('siempre encima, deja pasar los clics y no roba el foco', async () => {
   const d = desktop('mira-centro');
   for (const flag of ['topmost', 'clickthrough', 'noactivate', 'visible']) assert.ok(d.style.includes(flag), `${flag}: ${d.style}`);
-  assert.notEqual(d.under, 'Cruceta (mira)');
+  assert.notEqual(d.under, 'Holdpoint (mira)');
 });
 await check('F8 la oculta y la vuelve a mostrar', async () => {
   press(F8);
@@ -222,7 +251,7 @@ await check('Ctrl + Alt + N cambia de mira', async () => {
   press(CTRL, ALT, 0x4e);
   await sleep(900);
   assert.equal(desktop('mira-siguiente').count, 0);
-  assert.equal(JSON.parse(fs.readFileSync(saved, 'utf8')).current.name, 'Tres dos uno');
+  assert.equal(JSON.parse(fs.readFileSync(saved, 'utf8')).current.name, 'Estándar');
 });
 await check('abrir el programa otra vez recupera la ventana', async () => {
   spawn(exe, { stdio: 'ignore' });
@@ -253,7 +282,7 @@ for (const [width, height, scale] of [[1920, 1080, 100], [1920, 1080, 125], [192
   for (const [dx, dy] of [[0, 0], [37, -21]]) {
     seed({ position: { display: null, dx, dy } });
     app = await start();
-    const { screens } = await app.ui.evaluate(() => window.cruceta.snapshot());
+    const { screens } = await app.ui.evaluate(() => window.holdpoint.snapshot());
     if (!dx) await app.ui.screenshot({ path: path.join(out, `ui-${width}-${scale}.png`) });
     await app.ui.evaluate(() => window.close());
     await sleep(1300);

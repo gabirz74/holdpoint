@@ -32,7 +32,7 @@ export function createOverlay({ preload, url }) {
     frame: false, transparent: true, hasShadow: false, resizable: false,
     movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     focusable: false, skipTaskbar: true, alwaysOnTop: true, roundedCorners: false,
-    title: 'Cruceta (mira)',
+    title: 'Holdpoint (mira)',
     ...(isWindows ? { type: 'toolbar' } : {}),
     webPreferences: { preload, sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/assets');
 const svg = fs.readFileSync(path.join(assets, 'icon.svg'), 'utf8');
 // A 16-24 px el logo se simplifica: brazos rectos alineados a la cuadrícula.
-const small = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.5" fill="#2a2c37"/>
-<path fill="#efeef5" d="M6 2h4v3L8 6.6 6 5zM14 6v4h-3L9.4 8 11 6zM10 14H6v-3l2-1.6L10 11zM2 10V6h3l1.6 2L5 10z"/><rect x="7.25" y="7.25" width="1.5" height="1.5" rx=".4" fill="#ffc53d"/></svg>`;
+const small = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#1c1e21"/>
+<path fill="#fff" d="M3 3h2v10H3zM11 3h2v10h-2z"/><rect x="7" y="7" width="2" height="2" fill="#4d9bf5"/></svg>`;
 
 const render = (source, size) => `(async () => {
   const img = new Image();

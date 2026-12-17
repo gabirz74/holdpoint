@@ -2,25 +2,38 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
-  <title>Cruceta</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'">
+  <title>Holdpoint</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="bar">
-    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pad-up"/><use href="#pad-right"/><use href="#pad-down"/><use href="#pad-left"/><circle cx="50" cy="50" r="6.5"/></svg>
-    <h1>Cruceta</h1>
+    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 12h16v76H16zM68 12h16v76H68z"/><circle cx="50" cy="50" r="9"/></svg>
+    <h1>Holdpoint</h1>
   </header>
 
   <main>
-    <section class="left" aria-label="Vista previa">
+    <aside class="library" aria-label="Biblioteca de miras">
+      <div class="filters" role="radiogroup" aria-label="Tipo de mira" id="filters"></div>
+      <div class="scroll"><div class="grid" id="grid" role="listbox" aria-label="Miras"></div></div>
+      <div class="foot"><button class="plain" id="open-settings">
+        <svg class="i" viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg>Ajustes</button></div>
+    </aside>
+
+    <section class="center" aria-label="Campo de pruebas">
       <div class="stage" id="stage">
-        <div class="scene" id="scene" aria-hidden="true"></div>
+        <canvas id="world" aria-hidden="true"></canvas>
         <canvas id="preview" aria-hidden="true"></canvas>
         <p class="stage-empty" id="stage-empty" hidden>La mira está vacía. Activa las líneas, el punto, el círculo o la flecha.</p>
+        <button class="enter" id="enter"><b>Probar en primera persona</b><span>Haz clic y mueve el ratón para mirar en 360°</span></button>
+        <div class="keys" aria-hidden="true"><span><kbd>Clic</kbd>Disparar</span><span><kbd>Clic derecho</kbd>Acercar</span><span><kbd>Esc</kbd>Salir</span></div>
+        <output class="hits" id="hits" aria-label="Impactos"></output>
         <div class="stage-tools">
-          <div class="scenes" role="radiogroup" aria-label="Fondo de prueba" id="scenes"></div>
-          <div class="seg" role="radiogroup" aria-label="Aumento" id="zooms"></div>
+          <div class="maps" role="radiogroup" aria-label="Entorno" id="maps"></div>
+          <div class="right-tools">
+            <div class="seg" role="radiogroup" aria-label="Aumento de la mira" id="zooms"></div>
+            <button class="tool" id="full" aria-label="Probar a pantalla completa" title="Probar a pantalla completa"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+          </div>
         </div>
       </div>
       <div class="now">
@@ -29,42 +42,31 @@
           <p id="now-note"></p>
         </div>
         <button class="power" id="power" role="switch" aria-checked="false">
-          <span class="power-text"><b id="power-label"></b><span id="power-key"></span></span>
-          <span class="power-track"><span class="power-knob"></span></span>
+          <span class="power-text"><b id="power-label"></b><kbd id="power-key"></kbd></span>
+          <span class="switch" aria-hidden="true"></span>
         </button>
       </div>
     </section>
 
-    <section class="right">
+    <aside class="inspector">
       <div class="tabs" role="tablist" id="tabs">
-        <button role="tab" data-tab="miras" aria-controls="p-miras">Miras</button>
-        <button role="tab" data-tab="editor" aria-controls="p-editor">Editor</button>
+        <button role="tab" data-tab="editor" aria-controls="p-editor">Diseño</button>
         <button role="tab" data-tab="posicion" aria-controls="p-posicion">Posición</button>
-        <button role="tab" data-tab="ajustes" aria-controls="p-ajustes">Ajustes</button>
         <span class="tab-ink" id="tab-ink"></span>
       </div>
       <div class="panels">
-        <div class="panel" id="p-miras" role="tabpanel">
-          <div class="chips" role="radiogroup" aria-label="Tipo de mira" id="filters"></div>
-          <div class="grid" id="grid" role="listbox" aria-label="Miras"></div>
-        </div>
-        <div class="panel" id="p-editor" role="tabpanel" hidden></div>
+        <div class="panel" id="p-editor" role="tabpanel"></div>
         <div class="panel" id="p-posicion" role="tabpanel" hidden></div>
-        <div class="panel" id="p-ajustes" role="tabpanel" hidden></div>
       </div>
-    </section>
+    </aside>
   </main>
 
-  <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-action" hidden></button></div>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Ajustes</h2><button class="tool" id="close-settings" aria-label="Cerrar ajustes"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div id="p-ajustes"></div>
+  </dialog>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <path id="pad-up" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z"/>
-      <path id="pad-right" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(90 50 50)"/>
-      <path id="pad-down" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(180 50 50)"/>
-      <path id="pad-left" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(270 50 50)"/>
-    </defs>
-  </svg>
+  <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-action" hidden></button></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

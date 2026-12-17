@@ -38,7 +38,7 @@ test('un código compartido reproduce la misma mira', () => {
 });
 
 test('los códigos rotos o ajenos se rechazan', () => {
-  for (const bad of ['', null, 'hola', 'CRU1-', 'CRU1-%%%', 'CSGO-AAAA', `CRU1-${btoa('[1,2]')}`, `CRU1-${'A'.repeat(5000)}`]) assert.equal(decode(bad), null);
+  for (const bad of ['', null, 'hola', 'HP1-', 'HP1-%%%', 'CSGO-AAAA', `HP1-${btoa('[1,2]')}`, `HP1-${'A'.repeat(5000)}`]) assert.equal(decode(bad), null);
 });
 
 test('los valores fuera de rango se corrigen', () => {
@@ -93,8 +93,8 @@ test('el estado dañado no rompe el arranque', () => {
 });
 
 test('se guarda y se recupera; un archivo dañado se aparta', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cruceta-'));
-  const file = path.join(dir, 'cruceta.json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holdpoint-'));
+  const file = path.join(dir, 'holdpoint.json');
   const store = createStore(file, sanitizeState);
   store.set({ position: { display: null, dx: 7, dy: -3 } });
   store.flush();
@@ -103,4 +103,16 @@ test('se guarda y se recupera; un archivo dañado se aparta', () => {
   assert.equal(createStore(file, sanitizeState).get().position.dx, 0);
   assert.ok(fs.existsSync(`${file}.copia`));
   fs.rmSync(dir, { recursive: true });
+});
+
+test('la versión 1 se actualiza sin perder nada', () => {
+  const old = { ...PRESETS[0], id: 'p:tres-dos-uno', name: 'Tres dos uno' };
+  const mine = { ...PRESETS[5], id: 'c:mia', name: 'La mía' };
+  const s = sanitizeState({ current: old, custom: [mine], zoom: 6, scene: 'bosque', theme: 'system' });
+  assert.equal(s.current.name, PRESETS[0].name);
+  assert.equal(s.current.id, PRESETS[0].id);
+  assert.equal(s.custom[0].name, 'La mía');
+  assert.deepEqual([s.zoom, s.scene, s.theme], [2, 'nave', 'dark']);
+  assert.deepEqual(sanitizeState(s), s);
+  assert.ok(sameShape(decode(encode(mine).replace('HP1-', 'CRU1-')), mine));
 });

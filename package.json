@@ -1,7 +1,7 @@
 {
-  "name": "cruceta",
-  "productName": "Cruceta",
-  "version": "1.0.0",
+  "name": "holdpoint",
+  "productName": "Holdpoint",
+  "version": "2.0.0",
   "description": "Mira portátil para Windows: pone un crosshair encima de cualquier juego.",
   "type": "module",
   "main": "src/main/main.js",
@@ -10,20 +10,24 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gabirz74/cruceta.git"
+    "url": "git+https://github.com/gabirz74/holdpoint.git"
   },
   "scripts": {
     "start": "electron .",
     "test": "node --test test/unit.test.js",
     "icons": "electron scripts/make-icons.js",
     "package": "node scripts/package.js",
-    "e2e": "node test/e2e.js"
+    "e2e": "node test/e2e.js",
+    "vendor": "node scripts/vendor.js"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
     "@electron/packager": "^20.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
     "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "electron": "^45.8.1",
-    "playwright-core": "^1.66.0"
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "three": "^0.187.0"
   }
 }

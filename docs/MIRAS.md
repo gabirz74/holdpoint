@@ -13,7 +13,7 @@ Las miras de «Más usadas» parten de estadísticas públicas consultadas en di
 | Contorno visible | 53 % |
 | Punto central | 38 % |
 
-De ahí salen **Tres dos uno** y su versión cian. **Cuatro dos cero** y **Punto** siguen dos estilos de la selección de [Hotspawn](https://www.hotspawn.com/valorant/guide/best-valorant-crosshairs): el «más» sin contorno y el punto con contorno.
+De ahí salen **Estándar** y su versión cian. **Compacta** y **Punto** siguen dos estilos de la selección de [Hotspawn](https://www.hotspawn.com/valorant/guide/best-valorant-crosshairs): el «más» sin contorno y el punto con contorno.
 
 ## Counter-Strike 2
 
@@ -26,8 +26,8 @@ De ahí salen **Tres dos uno** y su versión cian. **Cuatro dos cero** y **Punto
 | Color | personalizado 37 %, verde 30 %, cian 25 % |
 | Punto central | 8 % |
 
-De ahí salen **Mini estática** y **Fina verde**. CS2 no mide en píxeles, así que son aproximaciones a simple vista, no copias exactas.
+De ahí salen **Micro** y **Precisión**. CS2 no mide en píxeles, así que son aproximaciones a simple vista, no copias exactas.
 
 ## El resto
 
-Círculos, T, aspa, flecha, visor holográfico y francotirador son estilos clásicos de otros shooters y de programas de miras. No hay cifras públicas fiables de cuánta gente los usa, así que su presencia en «Más usadas» es una selección nuestra.
+Círculos, T, X, flecha, visor holográfico y francotirador son estilos clásicos de otros shooters y de programas de miras. No hay cifras públicas fiables de cuánta gente los usa, así que su presencia en «Más usadas» es una selección nuestra.

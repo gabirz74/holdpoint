@@ -1,9 +1,9 @@
 // Estado guardado de la aplicación y su limpieza al leerlo.
-import { normalize, isEmpty } from './spec.js';
+import { normalize, isEmpty, sameShape } from './spec.js';
 import { PRESETS } from './presets.js';
 
-export const SCENES = ['nieve', 'desierto', 'bosque', 'noche'];
-export const ZOOMS = [1, 3, 6];
+export const SCENES = ['nave', 'aerodromo', 'desierto', 'nieve', 'noche'];
+export const ZOOMS = [1, 2, 4];
 export const THEMES = ['system', 'dark', 'light'];
 export const HOTKEYS = { toggle: 'F8', next: 'Control+Alt+N', center: 'Control+Alt+C' };
 const MAX_CUSTOM = 200;
@@ -12,8 +12,17 @@ const bool = (value, fallback) => (typeof value === 'boolean' ? value : fallback
 const pick = (value, options, fallback) => (options.includes(value) ? value : fallback);
 const int = (value) => (Number.isFinite(value) ? Math.round(value) : 0);
 
+// La versión 1 usaba otros nombres: si la mira no se había tocado, pasa a la equivalente.
+function readCurrent(raw, old) {
+  if (!raw) return normalize(PRESETS[0]);
+  const spec = normalize(raw);
+  const same = old && spec.id.startsWith('p:') && PRESETS.find((p) => sameShape(p, spec));
+  return same ? normalize(same) : spec;
+}
+
 export function sanitizeState(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
+  const old = s.version !== 2;
   const custom = (Array.isArray(s.custom) ? s.custom : [])
     .slice(0, MAX_CUSTOM)
     .map(normalize)
@@ -21,7 +30,8 @@ export function sanitizeState(raw) {
   const hot = s.hotkeys && typeof s.hotkeys === 'object' ? s.hotkeys : {};
   const pos = s.position && typeof s.position === 'object' ? s.position : {};
   return {
-    current: s.current ? normalize(s.current) : normalize(PRESETS[0]),
+    version: 2,
+    current: readCurrent(s.current, old),
     custom,
     visible: bool(s.visible, true),
     position: {
@@ -36,8 +46,8 @@ export function sanitizeState(raw) {
     tray: bool(s.tray, true),
     hideInApp: bool(s.hideInApp, false),
     trayHint: bool(s.trayHint, false),
-    theme: pick(s.theme, THEMES, 'system'),
-    scene: pick(s.scene, SCENES, 'bosque'),
-    zoom: pick(s.zoom, ZOOMS, 3),
+    theme: old ? 'dark' : pick(s.theme, THEMES, 'dark'),
+    scene: old ? 'nave' : pick(s.scene, SCENES, 'nave'),
+    zoom: pick(s.zoom, ZOOMS, 2),
   };
 }

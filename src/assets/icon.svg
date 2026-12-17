@@ -1,10 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="58" fill="#2a2c37"/>
-  <g fill="#efeef5" transform="translate(28 28) scale(2)">
-    <path id="a" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z"/>
-    <path d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(90 50 50)"/>
-    <path d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(180 50 50)"/>
-    <path d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(270 50 50)"/>
-    <circle cx="50" cy="50" r="6.5" fill="#ffc53d"/>
-  </g>
+  <rect width="256" height="256" rx="46" fill="#1c1e21"/>
+  <path fill="#e9ebed" d="M60 56h28v144H60zM168 56h28v144h-28z"/>
+  <circle cx="128" cy="128" r="18" fill="#4d9bf5"/>
 </svg>

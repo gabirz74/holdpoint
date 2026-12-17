@@ -77,9 +77,10 @@ export function reach(spec) {
   return Math.ceil(r + (spec.outline ? spec.outThick * 2 : 0) + 2);
 }
 
-// ---- Códigos para compartir: CRU1-<base64url de los campos en orden fijo> ----
+// ---- Códigos para compartir: HP1-<base64url de los campos en orden fijo> ----
 
-const PREFIX = 'CRU1-';
+const PREFIX = 'HP1-';
+const OLD_PREFIX = 'CRU1-'; // códigos de la versión 1
 
 export function encode(spec) {
   const values = FIELDS.map((key) => {
@@ -94,9 +95,10 @@ export function encode(spec) {
 
 export function decode(code) {
   const text = String(code ?? '').trim();
-  if (!text.startsWith(PREFIX) || text.length > 2000) return null;
+  const prefix = [PREFIX, OLD_PREFIX].find((p) => text.startsWith(p));
+  if (!prefix || text.length > 2000) return null;
   try {
-    const binary = atob(text.slice(PREFIX.length).replaceAll('-', '+').replaceAll('_', '/'));
+    const binary = atob(text.slice(prefix.length).replaceAll('-', '+').replaceAll('_', '/'));
     const list = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0))));
     if (!Array.isArray(list) || list.length !== FIELDS.length + 1) return null;
     const raw = { name: list[0] };

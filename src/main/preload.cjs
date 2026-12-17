@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('cruceta', {
+contextBridge.exposeInMainWorld('holdpoint', {
   snapshot: () => ipcRenderer.invoke('snapshot'),
   onSnapshot: (run) => ipcRenderer.on('snapshot', (_event, data) => run(data)),
   update: (patch, options) => ipcRenderer.send('update', patch, options),
@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('cruceta', {
   paste: () => ipcRenderer.invoke('paste'),
   openData: () => ipcRenderer.send('open-data'),
   openRepo: () => ipcRenderer.send('open-repo'),
+  testing: (on) => ipcRenderer.send('testing', on),
   quit: () => ipcRenderer.send('quit'),
 });

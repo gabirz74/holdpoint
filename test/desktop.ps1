@@ -50,4 +50,4 @@ $g2.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
 $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
 $f = [Desk]::Find($bmp, $R, $G, $B)
 @{ width = $s.Width; height = $s.Height; count = $f[0]; left = $f[1]; top = $f[2]; right = $f[3]; bottom = $f[4]
-   under = [Desk]::Under([int]($s.Width / 2), [int]($s.Height / 2)); style = [Desk]::Style('Cruceta (mira)') } | ConvertTo-Json -Compress
+   under = [Desk]::Under([int]($s.Width / 2), [int]($s.Height / 2)); style = [Desk]::Style('Holdpoint (mira)') } | ConvertTo-Json -Compress

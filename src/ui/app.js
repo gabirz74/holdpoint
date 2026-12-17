@@ -2,9 +2,9 @@ import { drawCrosshair } from '../shared/draw.js';
 import { createTween } from '../shared/tween.js';
 import { DEFAULTS, LIMITS, cleanName, decode, encode, isEmpty, normalize, reach, sameShape } from '../shared/spec.js';
 import { PRESETS } from '../shared/presets.js';
-import { SCENES, buildScene } from './scenes.js';
+import { MAPS, createRange } from './range.js';
 
-const api = window.cruceta;
+const api = window.holdpoint;
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -69,7 +69,7 @@ function segmented(host, options, get, set) {
 
 // ---- Mira actual ----
 
-const PART_HINT = 'Mira propia. Cámbiala cuando quieras en el editor.';
+const PART_HINT = 'Mira propia.';
 const original = (id) => state.custom.find((s) => s.id === id) ?? PRESETS.find((s) => s.id === id);
 const isCustom = () => state.custom.some((s) => s.id === state.current.id);
 const isModified = () => {
@@ -96,15 +96,19 @@ const edit = (patch, options) => setCurrent({ ...state.current, ...patch }, opti
 
 // ---- Zona de pruebas ----
 
+const stage = $('stage');
 const preview = $('preview');
 const pctx = preview.getContext('2d');
-const tween = createTween(260);
+const tween = createTween(220);
+const range = createRange($('world'), {
+  onHit: () => { hits += 1; },
+  onReady: () => $('world').classList.remove('loading'),
+});
 
 function paintPreview() {
   const { spec, moving } = tween.value();
   if (!spec || !preview.width) return;
-  const ratio = devicePixelRatio;
-  drawCrosshair(pctx, spec, preview.width / 2, preview.height / 2, state.zoom * Math.max(1, Math.round(ratio)), { snap: !moving });
+  drawCrosshair(pctx, spec, preview.width / 2, preview.height / 2, stage.matches(':fullscreen') ? 1 : state.zoom, { snap: !moving });
 }
 
 function paintStage(animate) {
@@ -116,75 +120,61 @@ new ResizeObserver(([entry]) => {
   const box = entry.devicePixelContentBoxSize?.[0];
   preview.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio);
   preview.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio);
+  range?.resize(preview.width, preview.height);
   paintPreview();
 }).observe(preview);
 
-function showScene(name) {
-  const old = [...$('scene').children];
-  const next = buildScene(name);
-  $('scene').prepend(next);
-  for (const svg of old) {
-    svg.classList.add('out');
-    setTimeout(() => svg.remove(), reduced.matches ? 0 : 460);
+// Con el ratón capturado se mira alrededor en 360°, como en un juego.
+const live = () => document.pointerLockElement === stage;
+
+async function showMap(name) {
+  for (const b of $('maps').children) b.setAttribute('aria-checked', String(b.dataset.map === name));
+  $('world').classList.add('loading');
+  try {
+    if (!range) throw new Error('sin WebGL');
+    await range.load(name);
+  } catch {
+    // Sin aceleración gráfica queda una foto fija del entorno.
+    $('world').classList.add('still');
+    $('world').style.backgroundImage = `url(../assets/maps/${name}.jpg)`;
+    $('enter').hidden = true;
+    $('world').classList.remove('loading');
   }
-  look.apply();
-  for (const b of $('scenes').children) b.setAttribute('aria-checked', String(b.dataset.scene === name));
 }
 
-// Mover el ratón gira la cámara: la mira se queda quieta y el paisaje se desplaza debajo.
-const look = {
-  x: 0, y: 0, tx: 0, ty: 0, frame: 0,
-  apply() {
-    for (const g of $('scene').querySelectorAll('g[data-speed]')) {
-      const k = Number(g.dataset.speed);
-      g.setAttribute('transform', `translate(${(this.x * k).toFixed(2)} ${(this.y * k).toFixed(2)})`);
-    }
-  },
-  to(x, y) {
-    this.tx = x;
-    this.ty = y;
-    if (!this.frame) this.frame = requestAnimationFrame(() => this.step());
-  },
-  step() {
-    const ease = reduced.matches ? 1 : 0.16;
-    this.x += (this.tx - this.x) * ease;
-    this.y += (this.ty - this.y) * ease;
-    const done = Math.abs(this.tx - this.x) + Math.abs(this.ty - this.y) < 0.2;
-    if (done) { this.x = this.tx; this.y = this.ty; }
-    this.apply();
-    this.frame = done ? 0 : requestAnimationFrame(() => this.step());
-  },
-};
+let hits = 0, shots = 0;
+const showHits = () => { $('hits').textContent = `${hits} de ${shots} impactos`; };
+const enter = () => Promise.resolve(stage.requestPointerLock()).catch(() => toast('Espera un segundo y vuelve a entrar'));
 
-const stage = $('stage');
-stage.addEventListener('pointermove', (event) => {
-  if (event.target.closest('.stage-tools')) return;
-  const box = stage.getBoundingClientRect();
-  look.to(((event.clientX - box.left) / box.width - 0.5) * -760, ((event.clientY - box.top) / box.height - 0.5) * -260);
+$('enter').addEventListener('click', enter);
+$('full').hidden = !range;
+$('full').addEventListener('click', async () => {
+  await stage.requestFullscreen();
+  enter();
 });
-stage.addEventListener('pointerleave', () => look.to(0, 0));
-stage.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || event.target.closest('.stage-tools')) return;
-  preview.classList.remove('kick');
-  void preview.offsetWidth;
-  preview.classList.add('kick');
-  const box = stage.getBoundingClientRect();
-  const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
-  for (const plate of $('scene').querySelectorAll('svg:not(.out) .plate:not(.down)')) {
-    const r = plate.getBoundingClientRect();
-    if (Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy) <= r.width / 2) {
-      plate.classList.add('down');
-      setTimeout(() => plate.classList.remove('down'), 1100);
-      break;
-    }
-  }
+stage.addEventListener('fullscreenchange', paintPreview);
+document.addEventListener('pointerlockchange', () => {
+  const on = live();
+  stage.classList.toggle('live', on);
+  range.setActive(on);
+  api.testing(on);
+  if (on) { hits = shots = 0; showHits(); stage.focus(); }
+  else if (document.fullscreenElement) document.exitFullscreen();
 });
+document.addEventListener('mousemove', (event) => { if (live()) range.look(event.movementX, event.movementY); });
+document.addEventListener('mousedown', (event) => {
+  if (!live()) return;
+  if (event.button === 2) range.aim(true);
+  if (event.button === 0) { shots += 1; range.shoot(); showHits(); }
+});
+document.addEventListener('mouseup', (event) => { if (event.button === 2) range?.aim(false); });
+stage.addEventListener('contextmenu', (event) => event.preventDefault());
 
-$('scenes').append(...Object.entries(SCENES).map(([name, s]) => h('button', {
-  role: 'radio', 'aria-label': s.label, title: s.label, 'data-scene': name, style: `--a:${s.a};--b:${s.b}`,
-  onclick: () => { if (state.scene !== name) { update({ scene: name }); showScene(name); } },
+$('maps').append(...Object.entries(MAPS).map(([name, m]) => h('button', {
+  role: 'radio', 'aria-label': m.label, title: m.label, 'data-map': name, style: `--img:url(../assets/maps/${name}-mini.jpg)`,
+  onclick: () => { if (state.scene !== name) { update({ scene: name }); showMap(name); } },
 })));
-segmented($('zooms'), [[1, '1×', 'Tamaño real'], [3, '3×', 'Aumento de 3'], [6, '6×', 'Aumento de 6']],
+segmented($('zooms'), [[1, '1×', 'Tamaño real'], [2, '2×', 'Aumento de 2'], [4, '4×', 'Aumento de 4']],
   () => state.zoom, (zoom) => { update({ zoom }); paintPreview(); });
 
 // ---- Nombre, descripción e interruptor ----
@@ -206,7 +196,7 @@ function syncInfo() {
   const preset = PRESETS.find((p) => p.id === current.id);
   swapText($('now-name'), current.name);
   const note = isModified()
-    ? (isCustom() ? 'Tiene cambios sin guardar.' : 'Modificada. Guárdala desde el editor para no perderla.')
+    ? (isCustom() ? 'Tiene cambios sin guardar.' : 'Modificada. Guárdala en Mías para conservarla.')
     : preset?.note ?? PART_HINT;
   swapText($('now-note'), note);
 }
@@ -220,8 +210,8 @@ $('power').addEventListener('click', () => { update({ visible: !state.visible },
 
 // ---- Pestañas ----
 
-const TABS = ['miras', 'editor', 'posicion', 'ajustes'];
-let tab = 'miras';
+const TABS = ['editor', 'posicion'];
+let tab = 'editor';
 
 function moveInk(animate = true) {
   const button = $('tabs').querySelector('[aria-selected=true]');
@@ -247,7 +237,6 @@ function openTab(name) {
     panel.classList.toggle('in', id === name && changed);
   }
   moveInk();
-  if (name === 'miras') { syncSelection(false); }
   if (name === 'editor') syncEditor();
   if (name === 'posicion') syncPosition();
 }
@@ -275,7 +264,7 @@ const bright = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i,
 function thumbnail(spec) {
   const canvas = h('canvas');
   canvas.width = canvas.height = 184;
-  const scale = Math.max(1, Math.min(8, Math.floor(78 / reach(spec))));
+  const scale = Math.max(1, Math.min(8, Math.floor(82 / reach(spec))));
   drawCrosshair(canvas.getContext('2d'), spec, 92, 92, scale);
   return canvas;
 }
@@ -303,7 +292,7 @@ function renderGrid() {
     tiles.unshift(h('div', { class: 'tile new', style: '--i:0' }, h('button', { onclick: startBlank },
       h('span', { class: 'glass', html: '<svg viewBox="0 0 28 28"><path d="M14 4v20M4 14h20"/></svg>' }),
       h('span', { class: 'label' }, 'Nueva mira'))));
-    if (!state.custom.length) tiles.push(h('p', { class: 'hint' }, 'Crea una mira desde cero, o elige cualquiera de la lista, cámbiala en el editor y guárdala aquí.'));
+    if (!state.custom.length) tiles.push(h('p', { class: 'hint' }, 'Crea una mira nueva, o cambia cualquiera de la biblioteca y pulsa «Guardar en Mías».'));
   }
   frame.classList.add('off');
   $('grid').replaceChildren(frame, ...tiles);
@@ -323,8 +312,8 @@ function syncSelection(animate = true) {
   frame.classList.toggle('off', !glass);
   if (!glass || !glass.offsetWidth) return;
   frame.classList.toggle('still', !animate || wasOff);
-  frame.style.width = frame.style.height = `${glass.offsetWidth + 10}px`;
-  frame.style.transform = `translate(${found.offsetLeft - 5}px, ${found.offsetTop - 5}px)`;
+  frame.style.width = frame.style.height = `${glass.offsetWidth + 8}px`;
+  frame.style.transform = `translate(${found.offsetLeft - 4}px, ${found.offsetTop - 4}px)`;
 }
 new ResizeObserver(() => syncSelection(false)).observe($('grid'));
 
@@ -438,14 +427,14 @@ function armsPicker() {
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('class', 'arms');
   const names = { up: 'Brazo de arriba', right: 'Brazo derecho', down: 'Brazo de abajo', left: 'Brazo izquierdo' };
-  svg.innerHTML = Object.entries(names).map(([arm, name], i) => `<path data-arm="${arm}" role="checkbox" tabindex="0" aria-label="${name}" transform="rotate(${i * 90} 50 50)" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z"/>`).join('') + '<circle cx="50" cy="50" r="4"/>';
+  svg.innerHTML = Object.entries(names).map(([arm, name], i) => `<path data-arm="${arm}" role="checkbox" tabindex="0" aria-label="${name}" transform="rotate(${i * 90} 50 50)" d="M40 4h20v30H40z"/>`).join('') + '<circle cx="50" cy="50" r="6"/>';
   const flip = (node) => node && edit({ [node.dataset.arm]: !state.current[node.dataset.arm] });
   svg.addEventListener('click', (event) => flip(event.target.closest('path')));
   svg.addEventListener('keydown', (event) => {
     if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); flip(event.target.closest('path')); }
   });
   editor.syncs.push((s) => svg.querySelectorAll('path').forEach((p) => p.setAttribute('aria-checked', String(s[p.dataset.arm]))));
-  return h('div', { class: 'line' }, h('span', {}, 'Brazos (pulsa para quitar o poner)'), svg);
+  return h('div', { class: 'line' }, h('span', {}, 'Brazos visibles'), svg);
 }
 
 function shapeRow() {
@@ -490,7 +479,7 @@ function buildEditor() {
     h('div', { class: 'save' }, name,
       h('div', { class: 'row' }, main, copy),
       h('div', { class: 'row three' },
-        h('button', { class: 'btn grow', onclick: startBlank }, 'Empezar de cero'),
+        h('button', { class: 'btn grow', onclick: startBlank }, 'Nueva'),
         h('button', { class: 'btn grow', onclick: share, title: 'Copia un código para pasar esta mira a otra persona' }, 'Copiar código'),
         h('button', { class: 'btn grow', onclick: importCode, title: 'Carga la mira de un código copiado' }, 'Pegar código'))),
     group('Color', null, colorPicker('color', SWATCHES), slider('opacity', 'Opacidad', { percent: true })),
@@ -536,7 +525,7 @@ async function share() {
 
 async function importCode() {
   const spec = decode(await api.paste());
-  if (!spec) { toast('No hay ningún código de mira copiado. Empiezan por CRU1-'); return; }
+  if (!spec) { toast('No hay ningún código de mira copiado. Empiezan por HP1-'); return; }
   select({ ...spec, id: '' });
   toast(`«${spec.name}» cargada. Guárdala si te gusta`);
 }
@@ -547,14 +536,11 @@ const pos = {};
 
 function buildPosition() {
   pos.step = 1;
-  const dpad = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  dpad.setAttribute('viewBox', '0 0 100 100');
-  dpad.setAttribute('class', 'dpad');
-  const arm = 'M41 5h18a6 6 0 0 1 6 6v15L50 41 35 26V11a6 6 0 0 1 6-6Z';
-  const names = [['up', 'Arriba'], ['right', 'Derecha'], ['down', 'Abajo'], ['left', 'Izquierda']];
-  dpad.innerHTML = '<circle class="base" cx="50" cy="50" r="50"/>'
-    + names.map(([dir, label], i) => `<g transform="rotate(${i * 90} 50 50)"><g class="arm" data-dir="${dir}" role="button" tabindex="0" aria-label="Mover: ${label}"><path class="side" transform="translate(0 1.6)" d="${arm}"/><path class="top" d="${arm}"/><path class="glint" d="M50 11.5l5 6.5H45Z"/></g></g>`).join('')
-    + '<g class="mid" role="button" tabindex="0" aria-label="Centrar en la pantalla"><title>Centrar en la pantalla</title><circle cx="50" cy="50" r="7.5"/></g>';
+  const names = { up: 'Arriba', right: 'Derecha', down: 'Abajo', left: 'Izquierda' };
+  const icons = { up: 'M4 10l4-4 4 4', right: 'M6 4l4 4-4 4', down: 'M4 6l4 4 4-4', left: 'M10 4L6 8l4 4' };
+  const dpad = h('div', { class: 'dpad' },
+    ...Object.entries(names).map(([dir, label]) => h('button', { class: 'arm', 'data-dir': dir, 'aria-label': `Mover: ${label}`, html: `<svg class="i" viewBox="0 0 16 16"><path d="${icons[dir]}"/></svg>` })),
+    h('button', { class: 'mid', 'aria-label': 'Centrar en la pantalla', title: 'Centrar en la pantalla', html: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/></svg>' }));
   const moves = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
   const go = (dir, step = pos.step) => api.nudge(moves[dir][0] * step, moves[dir][1] * step);
   let repeat;
@@ -576,7 +562,7 @@ function buildPosition() {
   });
   // Con esta pestaña abierta también valen las flechas del teclado.
   window.addEventListener('keydown', (event) => {
-    if (tab !== 'posicion' || event.target.matches('input, [role=tab]') || event.ctrlKey || event.altKey) return;
+    if (tab !== 'posicion' || $('settings').open || event.target.matches('input, [role=tab]') || event.ctrlKey || event.altKey) return;
     const dir = { ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left' }[event.key];
     if (!dir) return;
     event.preventDefault();
@@ -620,7 +606,7 @@ function buildPosition() {
       axis('dx', 'Horizontal'), axis('dy', 'Vertical'),
       h('label', { style: 'margin-top:6px' }, 'Píxeles por toque'), steps)),
     pos.screenRow, pos.map,
-    h('p', { class: 'small' }, 'Arrastra el punto para llevar la mira a cualquier sitio. También puedes usar las flechas del teclado; con Mayús se mueve de 10 en 10.')));
+    h('p', { class: 'small' }, 'Arrastra el punto para llevar la mira a cualquier sitio, o usa las flechas del teclado. Con Mayús se mueve de 10 en 10.')));
 }
 
 const activeScreen = () => snap.screens.find((s) => s.active) ?? snap.screens[0];
@@ -754,7 +740,7 @@ function buildSettings() {
     boolSetting('arrows', 'Mover con Ctrl + Alt + flechas', 'Ajusta la posición píxel a píxel sin salir del juego.'),
     h('p', { class: 'small', style: 'padding:4px 0 8px' }, 'Pulsa un atajo para cambiarlo. Retroceso lo quita y Esc cancela.'),
     h('h3', {}, 'Programa'),
-    boolSetting('tray', 'Seguir activa al cerrar la ventana', 'La mira se queda y Cruceta pasa a los iconos junto al reloj.'),
+    boolSetting('tray', 'Seguir activa al cerrar la ventana', 'La mira se queda y Holdpoint pasa a los iconos junto al reloj.'),
     boolSetting('hideInApp', 'Ocultar la mira en esta ventana', 'Solo la verás cuando uses otro programa.'),
     setting('Tema', 'Colores de la ventana.', theme).node,
     h('h3', {}, 'Si la mira no aparece en el juego'),
@@ -791,8 +777,11 @@ filter = isCustom() ? 'mias' : startTop && !startTop.top ? startTop.cat : 'top';
 buildEditor();
 buildPosition();
 buildSettings();
-showScene(state.scene);
-openTab('miras');
+showMap(state.scene);
+openTab('editor');
+$('open-settings').addEventListener('click', () => { $('settings').showModal(); syncSettings(); });
+$('close-settings').addEventListener('click', () => $('settings').close());
+$('settings').addEventListener('click', (event) => { if (event.target === $('settings')) $('settings').close(); });
 renderGrid();
 syncInfo();
 syncPower();
@@ -801,4 +790,4 @@ syncSettings();
 paintStage(false);
 const tabSize = new ResizeObserver(() => moveInk(false));
 for (const button of $('tabs').querySelectorAll('button')) tabSize.observe(button);
-if (snap.readOnlyFolder) toast('Esta carpeta no permite guardar. Mueve Cruceta a otra, por ejemplo Documentos');
+if (snap.readOnlyFolder) toast('Esta carpeta no permite guardar. Mueve Holdpoint a otra, por ejemplo Documentos');
