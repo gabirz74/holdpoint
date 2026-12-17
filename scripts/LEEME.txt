@@ -1,0 +1,22 @@
+CRUCETA {version}
+Una mira encima de cualquier juego.
+
+CÓMO EMPEZAR
+1. Extrae el ZIP entero (clic derecho, "Extraer todo"). No lo abras desde dentro del ZIP.
+2. Abre Cruceta.exe. No hay que instalar nada.
+3. Elige una mira. Con F8 la muestras o la ocultas, también jugando.
+
+Si Windows avisa de que "protegió su PC", pulsa "Más información" y "Ejecutar de todas formas".
+Sale porque el programa no lleva una firma digital de pago.
+
+SI LA MIRA NO SE VE EN EL JUEGO
+Pon el juego en "ventana sin bordes" o "pantalla completa en ventana".
+
+DÓNDE SE GUARDAN TUS MIRAS
+En la carpeta "datos", aquí al lado. Para borrar Cruceta, sal del programa y borra esta carpeta.
+
+JUEGOS ONLINE
+Cruceta no toca el juego ni lee su memoria, pero algunos juegos competitivos prohíben
+cualquier mira externa. Mira sus normas antes de usarla en partidas clasificatorias.
+
+https://github.com/gabirz74/cruceta

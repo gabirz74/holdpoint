@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+  <title>Cruceta</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="bar">
+    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pad-up"/><use href="#pad-right"/><use href="#pad-down"/><use href="#pad-left"/><circle cx="50" cy="50" r="6.5"/></svg>
+    <h1>Cruceta</h1>
+  </header>
+
+  <main>
+    <section class="left" aria-label="Vista previa">
+      <div class="stage" id="stage">
+        <div class="scene" id="scene" aria-hidden="true"></div>
+        <canvas id="preview" aria-hidden="true"></canvas>
+        <p class="stage-empty" id="stage-empty" hidden>La mira está vacía. Activa las líneas, el punto, el círculo o la flecha.</p>
+        <div class="stage-tools">
+          <div class="scenes" role="radiogroup" aria-label="Fondo de prueba" id="scenes"></div>
+          <div class="seg" role="radiogroup" aria-label="Aumento" id="zooms"></div>
+        </div>
+      </div>
+      <div class="now">
+        <div class="now-text">
+          <h2 id="now-name"></h2>
+          <p id="now-note"></p>
+        </div>
+        <button class="power" id="power" role="switch" aria-checked="false">
+          <span class="power-text"><b id="power-label"></b><span id="power-key"></span></span>
+          <span class="power-track"><span class="power-knob"></span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-tab="miras" aria-controls="p-miras">Miras</button>
+        <button role="tab" data-tab="editor" aria-controls="p-editor">Editor</button>
+        <button role="tab" data-tab="posicion" aria-controls="p-posicion">Posición</button>
+        <button role="tab" data-tab="ajustes" aria-controls="p-ajustes">Ajustes</button>
+        <span class="tab-ink" id="tab-ink"></span>
+      </div>
+      <div class="panels">
+        <div class="panel" id="p-miras" role="tabpanel">
+          <div class="chips" role="radiogroup" aria-label="Tipo de mira" id="filters"></div>
+          <div class="grid" id="grid" role="listbox" aria-label="Miras"></div>
+        </div>
+        <div class="panel" id="p-editor" role="tabpanel" hidden></div>
+        <div class="panel" id="p-posicion" role="tabpanel" hidden></div>
+        <div class="panel" id="p-ajustes" role="tabpanel" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-action" hidden></button></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="pad-up" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z"/>
+      <path id="pad-right" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(90 50 50)"/>
+      <path id="pad-down" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(180 50 50)"/>
+      <path id="pad-left" d="M42 6h16a6 6 0 0 1 6 6v13L50 39 36 25V12a6 6 0 0 1 6-6Z" transform="rotate(270 50 50)"/>
+    </defs>
+  </svg>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
