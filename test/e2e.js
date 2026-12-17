@@ -228,7 +228,7 @@ await check('se recentra sola al cambiar la resolución', async () => {
 });
 await stop(app);
 
-for (const [width, height, scale] of [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [1600, 900, 125], [1280, 720, 125]]) {
+for (const [width, height, scale] of [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [1600, 900, 125], [1680, 1050, 125], [1366, 768, 100]]) {
   const set = display(width, height, scale);
   for (const [dx, dy] of [[0, 0], [37, -21]]) {
     seed({ position: { display: null, dx, dy } });
