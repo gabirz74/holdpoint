@@ -42,7 +42,13 @@ async function start(args = []) {
   return { child, browser, ui, page, errors };
 }
 
-async function stop({ child, ui, browser }) {
+async function stop(app) {
+  const { child, browser } = app;
+  let { ui } = app;
+  if (ui.isClosed() && child.exitCode === null) {
+    spawn(exe, { stdio: 'ignore' });
+    ui = await app.page('/ui/').catch(() => ui);
+  }
   const gone = new Promise((r) => child.once('exit', r));
   if (child.exitCode === null) {
     await ui.evaluate(() => window.cruceta.quit()).catch(() => {});
@@ -61,7 +67,11 @@ function desktop(name) {
   return JSON.parse(text.trim().split(/\r?\n/).pop());
 }
 
-const press = (keys) => execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${keys}')`]);
+const powershell = (file, ...args) => JSON.parse(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.resolve(file), ...args.map(String)], { encoding: 'utf8' }).trim().split(/\r?\n/).pop());
+const display = (width, height, scale) => powershell('test/display.ps1', '-Width', width, '-Height', height, '-Scale', scale);
+// Pulsa una tecla como si fuera el teclado físico.
+const press = (code) => execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Namespace Win -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'; [Win.Keys]::keybd_event(${code}, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win.Keys]::keybd_event(${code}, 0, 2, [UIntPtr]::Zero)`]);
+const F8 = 0x77;
 const seed = (extra = {}) => {
   fs.mkdirSync(datos, { recursive: true });
   fs.writeFileSync(saved, JSON.stringify({ current: PINK, custom: [PINK], hideInApp: false, trayHint: true, ...extra }));
@@ -184,10 +194,13 @@ await check('siempre encima, deja pasar los clics y no roba el foco', async () =
   assert.notEqual(d.under, 'Cruceta (mira)');
 });
 await check('F8 la oculta y la vuelve a mostrar', async () => {
-  press('{F8}');
+  press(F8);
   await sleep(900);
   assert.equal(desktop('mira-oculta').count, 0);
-  press('{F8}');
+  press(F8);
+  await sleep(900);
+  assert.equal(desktop('mira-visible').count, 160);
+  for (let i = 0; i < 6; i++) { press(F8); await sleep(150); }
   await sleep(900);
   assert.equal(desktop('mira-visible').count, 160);
 });
@@ -198,21 +211,40 @@ await check('abrir el programa otra vez recupera la ventana', async () => {
 });
 await stop(app);
 
-// ---- 3. Posición guardada y escalados de Windows ----
+// ---- 3. Resoluciones y escalados reales de Windows ----
 
-for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+console.log('pantalla', JSON.stringify(display(0, 0, 0)));
+seed();
+app = await start();
+await app.ui.evaluate(() => window.close());
+await sleep(1000);
+await check('se recentra sola al cambiar la resolución', async () => {
+  const set = display(1920, 1080, 100);
+  assert.equal(set.resize, 0);
+  await sleep(1500);
+  const d = desktop('cambio-resolucion');
+  assert.equal(d.width, 1920);
+  assert.deepEqual(middle(d), { x: 960, y: 540 }, JSON.stringify(d));
+});
+await stop(app);
+
+for (const [width, height, scale] of [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [1600, 900, 125], [1280, 720, 125]]) {
+  const set = display(width, height, scale);
   for (const [dx, dy] of [[0, 0], [37, -21]]) {
     seed({ position: { display: null, dx, dy } });
-    app = await start(scale === 1 ? [] : [`--force-device-scale-factor=${scale}`]);
+    app = await start();
+    const { screens } = await app.ui.evaluate(() => window.cruceta.snapshot());
+    if (!dx) await app.ui.screenshot({ path: path.join(out, `ui-${width}-${scale}.png`) });
     await app.ui.evaluate(() => window.close());
     await sleep(1300);
-    await check(`escala ${scale * 100} %, desplazada ${dx}, ${dy}`, async () => {
-      const d = desktop(`escala-${scale * 100}-${dx}`);
-      assert.deepEqual(middle(d), { x: d.width / 2 + dx, y: d.height / 2 + dy }, JSON.stringify(d));
-      assert.equal(d.count, 160);
+    await check(`${width}x${height} al ${scale} %, desplazada ${dx}, ${dy}`, async () => {
+      const d = desktop(`pantalla-${width}-${scale}-${dx}`);
+      const info = JSON.stringify({ set, screens, d });
+      assert.equal(set.scale, scale, info);
+      assert.deepEqual([d.width, d.height, screens[0].width, screens[0].height, screens[0].scale], [width, height, width, height, scale / 100], info);
+      assert.deepEqual(middle(d), { x: width / 2 + dx, y: height / 2 + dy }, info);
+      assert.equal(d.count, 160, info);
     });
-    spawn(exe, { stdio: 'ignore' });
-    app.ui = await app.page('/ui/');
     await stop(app);
   }
 }

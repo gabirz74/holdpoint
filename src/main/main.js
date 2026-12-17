@@ -45,6 +45,7 @@ let overlay = null;
 let tray = null;
 let quitting = false;
 let hotkeyErrors = {};
+let hotkeysPaused = false;
 
 // ---- Estado ----
 
@@ -86,8 +87,8 @@ function apply(patch, { tell = true, animate = true } = {}) {
   const after = store.set(patch);
   redraw({ animate });
   if (after.theme !== before.theme) nativeTheme.themeSource = after.theme;
-  if (after.arrows !== before.arrows || after.visible !== before.visible
-    || JSON.stringify(after.hotkeys) !== JSON.stringify(before.hotkeys)) bindHotkeys();
+  if (JSON.stringify(after.hotkeys) !== JSON.stringify(before.hotkeys)) bindHotkeys();
+  else if (after.arrows !== before.arrows || after.visible !== before.visible) bindArrows();
   if (after.visible !== before.visible) updateTray();
   if (tell) notify();
 }
@@ -117,24 +118,44 @@ function nextCrosshair() {
 
 // ---- Atajos globales ----
 
+const ARROWS = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
+
+// La acción se ejecuta después de que Windows termine de entregar la tecla: cambiar los atajos
+// registrados desde dentro de uno de ellos deja colgado el programa.
+const later = (run) => () => setImmediate(run);
+
+function bindArrows() {
+  const s = store.get();
+  const wanted = s.arrows && s.visible && !hotkeysPaused;
+  for (const [key, [dx, dy]] of Object.entries(ARROWS)) {
+    const keys = `Control+Alt+${key}`;
+    if (wanted === globalShortcut.isRegistered(keys)) continue;
+    if (!wanted) globalShortcut.unregister(keys);
+    else try { globalShortcut.register(keys, later(() => nudge(dx, dy))); } catch { /* ocupado */ }
+  }
+}
+
+function pauseHotkeys(paused) {
+  if (paused === hotkeysPaused) return;
+  hotkeysPaused = paused;
+  if (paused) globalShortcut.unregisterAll();
+  else bindHotkeys();
+}
+
 function bindHotkeys() {
   globalShortcut.unregisterAll();
   hotkeyErrors = {};
+  if (hotkeysPaused) return;
   const s = store.get();
   const actions = { toggle, next: nextCrosshair, center };
   for (const [name, run] of Object.entries(actions)) {
     const keys = s.hotkeys[name];
     if (!keys) continue;
     let ok = false;
-    try { ok = globalShortcut.register(keys, run); } catch { ok = false; }
+    try { ok = globalShortcut.register(keys, later(run)); } catch { ok = false; }
     if (!ok) hotkeyErrors[name] = true;
   }
-  if (s.arrows && s.visible) {
-    const moves = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
-    for (const [key, [dx, dy]] of Object.entries(moves)) {
-      try { globalShortcut.register(`Control+Alt+${key}`, () => nudge(dx, dy)); } catch { /* ocupado */ }
-    }
-  }
+  bindArrows();
 }
 
 // ---- Ventana principal ----
@@ -167,7 +188,7 @@ function openUi() {
   ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ui.webContents.on('will-navigate', (event) => event.preventDefault());
   ui.on('focus', () => redraw());
-  ui.on('blur', () => { redraw(); bindHotkeys(); });
+  ui.on('blur', () => { redraw(); pauseHotkeys(false); });
 
   const onTheme = () => {
     if (ui && !ui.isDestroyed() && isWindows) ui.setTitleBarOverlay(bar());
@@ -191,7 +212,7 @@ function openUi() {
     nativeTheme.off('updated', onTheme);
     ui = null;
     if (!quitting && !store.get().tray) app.quit();
-    else { redraw(); bindHotkeys(); }
+    else { redraw(); pauseHotkeys(false); }
   });
 }
 
@@ -267,10 +288,10 @@ ipcMain.on('update', fromUi((patch, options) => {
 }));
 ipcMain.on('nudge', fromUi((dx, dy) => nudge(Number(dx) || 0, Number(dy) || 0)));
 ipcMain.on('center', fromUi(center));
-ipcMain.on('hotkeys-pause', fromUi((paused) => { if (paused) globalShortcut.unregisterAll(); else { bindHotkeys(); notify(); } }));
+ipcMain.on('hotkeys-pause', fromUi((paused) => { pauseHotkeys(Boolean(paused)); notify(); }));
 ipcMain.on('hotkeys-reset', fromUi(() => apply({ hotkeys: { ...HOTKEYS } })));
 ipcMain.handle('copy', fromUi((text) => clipboard.writeText(String(text).slice(0, 2000))));
-ipcMain.handle('paste', fromUi(() => clipboard.readText().slice(0, 2000)));
+ipcMain.handle('paste', fromUi(async () => String(await clipboard.readText()).slice(0, 2000)));
 ipcMain.on('open-data', fromUi(() => { store.flush(); shell.openPath(dataDir); }));
 ipcMain.on('open-repo', fromUi(() => shell.openExternal(REPO)));
 ipcMain.on('quit', fromUi(() => app.quit()));

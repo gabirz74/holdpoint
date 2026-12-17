@@ -1,5 +1,8 @@
 # Captura el escritorio real de Windows y busca los píxeles de un color.
 param([string]$Out, [int]$R, [int]$G, [int]$B)
+# Sin esto Windows daría coordenadas escaladas en lugar de píxeles reales.
+Add-Type -Namespace Win -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][Win.Dpi]::SetProcessDPIAware()
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
